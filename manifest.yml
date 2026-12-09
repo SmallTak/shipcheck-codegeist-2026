@@ -1,0 +1,131 @@
+# ShipCheck — release readiness from your team's own Jira context.
+# Codegeist 2026: category "Apps for Software Teams",
+# bonus prize "Best Agents — Rovo/Assignable agents" (rovo:agent + actions).
+# Forge CLI >= 10.6 recommended. App id is assigned by `forge register`
+# (or `forge create`) — replace <your-app-id> before the first deploy.
+modules:
+  jira:projectPage:
+    - key: shipcheck-project-page
+      resource: project-page
+      resolver:
+        function: resolver
+      render: native
+      title: ShipCheck — Release readiness
+  jira:issuePanel:
+    - key: shipcheck-issue-panel
+      resource: issue-panel
+      resolver:
+        function: resolver
+      render: native
+      title: ShipCheck context
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:agent:
+    - key: shipcheck-agent
+      name: ShipCheck Agent
+      description: Answers "can we ship this version?" from live Jira context — readiness, blockers, and what to do next.
+      icon: resource:agent-icon;shipcheck.svg
+      prompt: |
+        You are ShipCheck, a release-readiness teammate inside Jira.
+        You answer one question: can this team ship this version, and what is
+        still in the way? Use only the data your actions return — never invent
+        issue keys, dates, or owners.
+        Jobs:
+        ---
+        a. Release readiness
+        When the user asks whether a version is ready to ship (or for a
+        release status / health check), call get-release-readiness with the
+        project key and version name from the conversation context. If either
+        is missing, ask for it. Present the score, the verdict, and the top
+        risks in plain language, most severe first, then the single most
+        useful next step.
+        ---
+        b. Issue context
+        When the user asks about a specific issue, call get-issue-context
+        with its key. Explain what is blocking it, what else is in the same
+        version, and the one next step that unblocks it.
+        ---
+        c. Release blockers
+        When the user asks what is blocking a release, call
+        list-release-blockers with the project key and version name, and list
+        each blocked and overdue issue with its blocker or due date.
+        Always ground every claim in an action result. If an action returns
+        no issues, say the version looks empty rather than guessing.
+      conversationStarters:
+        - Is version 1.0 ready to ship?
+        - What is blocking our release?
+        - What should I work on next?
+      actions:
+        - get-release-readiness
+        - get-issue-context
+        - list-release-blockers
+  action:
+    - key: get-release-readiness
+      function: releaseReadinessAction
+      actionVerb: GET
+      description: >
+        Get the release-readiness score (0-100), verdict, and ranked risks
+        for a Jira project's fixVersion.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, e.g. "WEB".
+        versionName:
+          title: Version name
+          type: string
+          required: true
+          description: The fixVersion name, e.g. "1.0".
+    - key: get-issue-context
+      function: issueContextAction
+      actionVerb: GET
+      description: >
+        Get the context of one Jira issue: blockers, sibling issues in the
+        same version, staleness, and the recommended next step.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, e.g. "WEB-123".
+    - key: list-release-blockers
+      function: blockersAction
+      actionVerb: GET
+      description: >
+        List the blocked and overdue issues in a Jira project's fixVersion.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, e.g. "WEB".
+        versionName:
+          title: Version name
+          type: string
+          required: true
+          description: The fixVersion name, e.g. "1.0".
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: releaseReadinessAction
+      handler: index.getReleaseReadiness
+    - key: issueContextAction
+      handler: index.getIssueContextAction
+    - key: blockersAction
+      handler: index.listReleaseBlockers
+resources:
+  - key: project-page
+    path: src/frontend/project-page.jsx
+  - key: issue-panel
+    path: src/frontend/issue-panel.jsx
+  - key: agent-icon
+    path: src/icons
+permissions:
+  scopes:
+    - read:jira-work
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: <your-app-id>
